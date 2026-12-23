@@ -1,12 +1,26 @@
 {
-  "name": "flow-runner",
+  "name": "mailandrea",
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "build": "tailwindcss -i ./src/styles.css -o ./public/style.css --minify",
+    "dev:css": "tailwindcss -i ./src/styles.css -o ./public/style.css --watch",
+    "prestart": "npm run build",
     "start": "node server.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "playwright": "^1.56.1"
+    "@solana/web3.js": "^1.98.4",
+    "imapflow": "^2.15.1",
+    "mailparser": "^3.15.9",
+    "playwright": "^1.56.1",
+    "qrcode": "^1.5.4"
+  },
+  "overrides": {
+    "domutils": "^4.1.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
   }
 }

@@ -1,6 +1,81 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flows</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
-<body><header class="topbar"><div class="topbar-inner"><span class="brand-mark">✧</span><h1>Flow Runner</h1><span class="workspace-tag">LOCAL</span></div></header><main><nav role="tablist" aria-label="Flows"><button id="create-tab" role="tab" aria-selected="true" aria-controls="create-panel"><span class="tab-icon" aria-hidden="true">⊞</span>Create</button><button id="progress-tab" role="tab" aria-selected="false" aria-controls="progress-panel" tabindex="-1"><span class="tab-icon" aria-hidden="true">◷</span>In progress</button></nav>
-<p id="page-error" role="alert"></p><section id="create-panel" role="tabpanel" aria-labelledby="create-tab"><div id="flow-buttons">Loadingâ€¦</div></section>
-<section id="progress-panel" role="tabpanel" aria-labelledby="progress-tab" hidden><h2>Runs</h2><div id="runs"></div><section id="details" hidden><div class="row"><h2 id="log-title">Run details</h2><button id="cancel" hidden>Stop run</button></div><p id="run-meta" class="muted"></p><pre id="logs" aria-live="polite"></pre></section></section>
-<dialog id="parameters" aria-labelledby="dialog-title"><form id="run-form"><h2 id="dialog-title">Inbox.eu</h2><p id="flow-description" class="muted"></p><div id="fields"></div><label class="check"><input type="checkbox" id="inspect"> Inspect only (skip account creation)</label><p id="form-error" role="alert"></p><div class="actions"><button id="close-dialog" type="button">Cancel</button><button id="launch" class="primary" type="submit">Create</button></div></form></dialog></main></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b0e12">
+  <title>mailandrea</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/paywall.js" defer></script>
+  <script src="/telegram.js" defer></script>
+  <script src="/app.js" defer></script>
+  <script src="/mail.js" defer></script>
+</head>
+<body>
+  <header class="border-b border-line bg-canvas">
+    <div class="mx-auto flex max-w-[1040px] items-center gap-3 px-5 py-[18px] sm:px-8 sm:py-[22px]">
+      <h1 class="m-0 text-[19px] font-semibold tracking-tight">mailandrea</h1>
+      <div class="ml-auto flex items-center gap-3">
+        <a href="/admin" class="rounded-lg border border-line px-3 py-2 text-xs text-muted hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">Admin</a>
+        <a href="#create" aria-label="Create a new run" title="Create a new run" class="grid size-9 shrink-0 place-items-center rounded-lg border border-[#c5d5eb] bg-[#e5edf9] text-2xl text-[#1a2534] hover:bg-white focus-visible:outline-2 focus-visible:outline-accent"><span aria-hidden="true">+</span></a>
+      </div>
+    </div>
+  </header>
+   <main class="mx-auto max-w-[1040px] px-4 pt-[30px] pb-[150px] sm:px-8 sm:pt-12">
+    <nav aria-label="Main navigation" class="fixed bottom-[max(24px,env(safe-area-inset-bottom))] left-1/2 z-5 flex w-[306px] max-w-[calc(100%-32px)] -translate-x-1/2 gap-1.5 rounded-[20px] border border-[#343e4d] bg-[#141a23]/95 p-[7px] shadow-[0_12px_40px_#0008] backdrop-blur-xl">
+      <a id="accounts-nav" href="#accounts" aria-current="page" class="flex flex-1 flex-col items-center gap-1 rounded-[13px] px-5 py-[9px] text-xs text-muted hover:bg-[#222b38] aria-[current=page]:bg-[#22344c] aria-[current=page]:text-accent focus-visible:outline-2 focus-visible:outline-accent"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>Accounts</a>
+      <a id="mail-nav" href="#mail" class="flex flex-1 flex-col items-center gap-1 rounded-[13px] px-5 py-[9px] text-xs text-muted hover:bg-[#222b38] aria-[current=page]:bg-[#22344c] aria-[current=page]:text-accent focus-visible:outline-2 focus-visible:outline-accent"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Mail</a>
+    </nav>
+    <p id="page-error" role="alert" class="mb-6 rounded-[10px] border border-[#663c48] bg-[#322029] px-4 py-3 text-[13px] leading-relaxed wrap-anywhere text-[#ffafb6] empty:hidden"></p>
+    <section id="create-panel" aria-labelledby="create-title" hidden>
+      <a href="#accounts" class="mb-6 inline-block rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink">← Back to Accounts</a>
+      <div class="mb-6 flex items-center justify-between gap-4 sm:mb-[30px]">
+        <div><p class="mb-3 text-[10px] font-semibold tracking-[1.8px] text-accent">NEW RUN</p><h2 id="create-title" tabindex="-1" class="text-[25px] leading-tight font-semibold tracking-tight sm:text-[28px]">Choose a flow</h2><p class="mt-2.5 text-sm text-muted">Choose a flow, set the details, and let it run.</p></div>
+        <span class="hidden rounded-lg border border-line px-2.5 py-[7px] text-[10px] tracking-widest text-muted sm:inline">AUTOMATIONS</span>
+      </div>
+      <div id="flow-buttons" class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-[18px]"><p class="col-span-full rounded-[18px] border border-dashed border-[#364253] bg-[#11161d] px-6 py-12 text-center text-muted">Loading flows…</p></div>
+    </section>
+    <section id="progress-panel" aria-labelledby="activity-title">
+      <h2 id="activity-title" tabindex="-1" class="mb-6 text-[25px] font-semibold tracking-tight sm:text-[28px]">My Accounts</h2>
+      <div id="activity-filters" class="mb-6 flex flex-wrap gap-2" aria-label="Filter runs">
+        <button data-filter="all" aria-pressed="true" class="rounded-xl border border-line px-4 py-2 text-xs text-muted aria-pressed:bg-[#22344c] aria-pressed:text-accent">All runs</button>
+        <button data-filter="succeeded" aria-pressed="false" class="rounded-xl border border-line px-4 py-2 text-xs text-muted aria-pressed:bg-[#22344c] aria-pressed:text-accent">Succeeded</button>
+        <button data-filter="running" aria-pressed="false" class="rounded-xl border border-line px-4 py-2 text-xs text-muted aria-pressed:bg-[#22344c] aria-pressed:text-accent">Running</button>
+        <button data-filter="failed" aria-pressed="false" class="rounded-xl border border-line px-4 py-2 text-xs text-muted aria-pressed:bg-[#22344c] aria-pressed:text-accent">Needs attention</button>
+      </div>
+      <div id="runs" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+    </section>
+    <section id="mail-panel" aria-labelledby="mail-title" hidden>
+      <div class="mb-6 flex items-center justify-between gap-4"><h2 id="mail-title" tabindex="-1" class="text-[25px] font-semibold tracking-tight sm:text-[28px]">Mail</h2><button id="mail-refresh" class="rounded-lg border border-line px-3 py-2 text-xs hover:bg-raised">Refresh</button></div>
+      <p id="mail-error" role="alert" class="mb-4 text-sm text-[#ffafb6] empty:hidden"></p>
+      <div id="mail-accounts" class="grid gap-4 sm:grid-cols-2"></div>
+      <section id="mail-inbox" hidden>
+        <button id="mail-back" class="mb-4 text-xs text-accent">← All mailboxes</button>
+        <h3 id="mail-address" class="mb-4 text-lg font-semibold wrap-anywhere"></h3>
+        <form id="mail-connect" class="mb-5 rounded-2xl border border-line bg-surface p-5" hidden>
+          <h4 class="font-semibold">Connect inbox.eu</h4><p class="mt-2 text-sm leading-relaxed text-muted">Enable IMAP in inbox.eu settings and generate a special mail-client password. Your website password is different.</p>
+          <label for="mail-password" class="mt-4 mb-2 block text-xs text-muted">Special mail-client password</label><input id="mail-password" type="password" required maxlength="1024" autocomplete="off" class="w-full rounded-lg border border-line bg-canvas p-3">
+          <button class="mt-4 rounded-lg bg-[#e5edf9] px-4 py-2 text-sm text-[#1a2534]">Connect mailbox</button>
+        </form>
+        <div id="mail-browser" hidden>
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-3"><input id="mail-search" type="search" placeholder="Search this page" aria-label="Search messages on this page" class="min-w-0 rounded-lg border border-line bg-surface px-3 py-2 text-sm"><button id="mail-reconnect" class="text-xs text-muted hover:text-ink">Update connection</button></div>
+          <div class="grid items-start gap-4 lg:grid-cols-2">
+            <section class="min-w-0 rounded-2xl border border-line bg-surface p-4"><div class="mb-3 flex justify-between text-xs text-muted"><span>INBOX · Read only</span><span id="mail-count"></span></div><div id="mail-messages" class="space-y-2"></div><div class="mt-4 flex items-center justify-between gap-2 text-xs"><button id="mail-previous" class="rounded-lg border border-line p-2 disabled:opacity-40">← Previous</button><span id="mail-page"></span><button id="mail-next" class="rounded-lg border border-line p-2 disabled:opacity-40">Next →</button></div></section>
+            <article id="mail-reader" class="min-w-0 rounded-2xl border border-line bg-surface p-5 lg:sticky lg:top-6"><p class="text-sm text-muted">Select a message to read it.</p></article>
+          </div>
+        </div>
+      </section>
+    </section>
+    <dialog id="parameters" aria-labelledby="dialog-title" aria-describedby="flow-description" class="m-auto max-h-[calc(100dvh-40px)] w-[460px] max-w-[calc(100%-32px)] overflow-auto rounded-[22px] border border-[#3a4657] bg-[#141b24] px-5 py-6 text-ink shadow-[0_24px_100px_#0009] backdrop:bg-[#05070a]/80 backdrop:backdrop-blur-[5px] sm:p-[30px]">
+      <form id="run-form">
+        <p class="mb-3 text-[10px] font-semibold tracking-[1.8px] text-accent">CONFIGURE FLOW</p>
+        <h2 id="dialog-title" class="mb-2.5 text-2xl leading-tight font-semibold tracking-tight">Flow details</h2>
+        <p id="flow-description" class="mb-6 text-[13px] leading-relaxed wrap-anywhere text-muted"></p>
+        <div id="fields"></div>
+        <p id="form-error" role="alert" class="rounded-[10px] border border-[#663c48] bg-[#322029] px-4 py-3 text-[13px] leading-relaxed wrap-anywhere text-[#ffafb6] empty:hidden"></p>
+        <div class="mt-6 flex justify-end gap-2.5 border-t border-line pt-5"><button id="close-dialog" type="button" class="rounded-xl border border-line bg-[#191e26] px-4 py-[11px] hover:border-[#526077] hover:bg-[#222a35]">Cancel</button><button id="launch" class="rounded-xl border border-[#c5d5eb] bg-[#e5edf9] px-4 py-[11px] font-semibold text-[#1a2534] hover:border-[#dce6f5] hover:bg-white" type="submit">Create</button></div>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>

@@ -9,3 +9,6 @@ bot.py
 *.png
 
 .deploy/
+
+# Compiled Tailwind output
+public/style.css

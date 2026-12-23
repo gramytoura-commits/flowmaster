@@ -1,0 +1,64 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createApp } = require('../server');
+
+test('admin flow switches persist and block new runs until re-enabled', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mailandrea-flows-'));
+  fs.mkdirSync(path.join(root, 'flows'));
+  fs.writeFileSync(path.join(root, 'flows', 'registry.json'), JSON.stringify([{ id: 'fixture', name: 'Fixture', script: 'fixture.js', fields: [] }]));
+  fs.writeFileSync(path.join(root, 'flows', 'fixture.js'), "console.log('done');");
+  const adminToken = 'fixture-admin-token-with-at-least-32-characters';
+  let app, base;
+  const start = async () => {
+    app = createApp({ root, adminToken });
+    await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${app.server.address().port}`;
+  };
+  await start();
+  t.after(async () => { app.stop(); await new Promise(resolve => setTimeout(resolve, 100)); fs.rmSync(root, { recursive: true, force: true }); });
+  const headers = { 'X-Admin-Key': adminToken, 'Content-Type': 'application/json' };
+  const toggle = (body, extra = {}) => fetch(`${base}/api/admin/flows/fixture`, { method: 'PATCH', headers: { ...headers, ...extra }, body: JSON.stringify(body) });
+  const launch = () => fetch(`${base}/api/runs`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ flowId: 'fixture', variables: {} }) });
+  assert.equal((await fetch(`${base}/api/admin/flows`)).status, 401);
+  assert.equal((await toggle({ enabled: false }, { 'X-Admin-Key': 'wrong' })).status, 401);
+  assert.equal((await toggle({ enabled: false }, { Origin: 'https://other.example' })).status, 403);
+  assert.equal((await toggle({ enabled: 'false' })).status, 400);
+  assert.equal((await fetch(`${base}/api/flows`).then(r => r.json()))[0].enabled, true);
+  assert.equal((await toggle({ custom: { name: 'Custom flow', description: 'Customized description', actionLabel: 'Launch', website: 'https://example.com' } })).status, 200);
+  assert.equal((await toggle({ custom: { script: 'other.js' } })).status, 400);
+  assert.equal((await toggle({ custom: { website: 'javascript:alert(1)' } })).status, 400);
+  assert.equal((await toggle({ custom: { fields: [{ name: 'UNKNOWN', label: 'Unknown', placeholder: '' }] } })).status, 400);
+  assert.equal((await toggle({ enabled: false })).status, 200);
+  assert.equal((await launch()).status, 409);
+  app.stop(); await start();
+  assert.equal((await fetch(`${base}/api/flows`).then(r => r.json()))[0].enabled, false);
+  assert.equal((await fetch(`${base}/api/flows`).then(r => r.json()))[0].name, 'Custom flow');
+  assert.equal((await launch()).status, 409);
+  assert.equal((await toggle({ enabled: true })).status, 200);
+  const run = await launch(); assert.equal(run.status, 202);
+  const { id } = await run.json();
+  await toggle({ enabled: false });
+  let result;
+  for (let i = 0; i < 100; i++) {
+    result = await fetch(`${base}/api/runs/${id}`).then(r => r.json());
+    if (result.status !== 'running') break;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.equal(result.status, 'succeeded');
+  assert.equal(result.flowName, 'Custom flow');
+  assert.equal((await toggle({ reset: true })).status, 200);
+  const reset = (await fetch(`${base}/api/flows`).then(r => r.json()))[0];
+  assert.equal(reset.name, 'Fixture');
+  assert.equal(reset.enabled, false);
+  assert.equal((await toggle({ automation: { mode: 'visual', steps: [{ type: 'goto', url: 'https://example.com' }] } })).status, 200);
+  const admin = await fetch(`${base}/api/admin/flows`, { headers }).then(r => r.json());
+  assert.equal(admin[0].automation.mode, 'visual');
+  assert.equal(admin[0].automation.steps[0].url, 'https://example.com');
+  const publicFlow = (await fetch(`${base}/api/flows`).then(r => r.json()))[0];
+  assert.equal(publicFlow.automation, undefined);
+  assert.equal(publicFlow.supportsInspect, false);
+  assert.equal((await toggle({ automation: { mode: 'visual', steps: [{ type: 'eval' }] } })).status, 400);
+});

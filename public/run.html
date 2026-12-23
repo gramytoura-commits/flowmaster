@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b0e12">
+  <title>Run details · mailandrea</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/paywall.js" defer></script>
+  <script src="/telegram.js" defer></script>
+  <script src="/run.js" defer></script>
+</head>
+<body>
+  <header class="border-b border-line"><div class="mx-auto flex max-w-[1040px] items-center justify-between px-5 py-6 sm:px-8"><a href="/" class="text-lg font-semibold">mailandrea</a><a href="/#activity" class="rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink">← Back to Activity</a></div></header>
+  <main class="mx-auto max-w-[1040px] px-4 py-8 sm:px-8 sm:py-12">
+    <p class="mb-3 text-[10px] font-semibold tracking-[1.8px] text-accent">RUN DETAILS</p>
+    <div class="flex flex-wrap items-center justify-between gap-4"><h1 id="run-title" class="text-3xl font-semibold tracking-tight">Loading run…</h1><span id="run-status" class="rounded-lg border border-line bg-raised px-3 py-2 text-xs capitalize" role="status"></span></div>
+    <p id="run-id" class="mt-3 text-xs wrap-anywhere text-muted"></p>
+    <p id="page-error" role="alert" class="mt-5 rounded-xl bg-[#322029] p-4 text-sm text-[#ffafb6] empty:hidden"></p>
+    <div id="run-content" hidden>
+      <dl class="my-7 grid gap-4 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-3"><div><dt class="text-xs text-muted">Started</dt><dd id="started" class="mt-2 text-sm"></dd></div><div><dt class="text-xs text-muted">Duration</dt><dd id="duration" class="mt-2 text-sm"></dd></div><div><dt class="text-xs text-muted">Mode</dt><dd id="mode" class="mt-2 text-sm"></dd></div></dl>
+      <section id="credentials" class="mb-6 rounded-2xl border border-[#315845] bg-[#183329]/40 p-5 sm:p-6" hidden>
+        <h2 class="text-lg font-semibold text-[#a1e0bc]">Account credentials</h2>
+        <p id="credential-message" class="mt-2 text-xs text-muted" role="status"></p>
+        <div id="credential-values" class="mt-5 grid gap-5 sm:grid-cols-2" hidden>
+          <div><label for="credential-username" class="mb-2 block text-xs text-muted">Username / email</label><div class="flex gap-2"><input id="credential-username" readonly class="min-w-0 w-full rounded-lg border border-line bg-canvas p-3 font-mono text-sm"><button data-copy="credential-username" class="rounded-lg border border-line px-3 text-xs hover:bg-raised">Copy</button></div></div>
+          <div><label for="credential-password" class="mb-2 block text-xs text-muted">Password</label><div class="flex gap-2"><input id="credential-password" readonly autocomplete="off" spellcheck="false" class="min-w-0 w-full rounded-lg border border-line bg-canvas p-3 font-mono text-sm"><button data-copy="credential-password" class="rounded-lg border border-line px-3 text-xs hover:bg-raised">Copy</button></div></div>
+        </div>
+      </section>
+      <section id="account-variables" class="mb-6 rounded-2xl border border-line bg-surface p-5 sm:p-6" hidden>
+        <h2 class="text-lg font-semibold">Account variables</h2><div id="account-variable-list" class="mt-4 grid gap-3 sm:grid-cols-2"></div>
+      </section>
+      <section class="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        <div class="mb-4 flex items-center justify-between gap-3"><h2 class="text-lg font-semibold">Execution log</h2><button id="cancel" class="rounded-lg border border-line px-3 py-2 text-xs text-[#ffafb6] hover:bg-raised" hidden>Stop run</button></div>
+        <pre id="logs" class="max-h-[550px] min-h-[180px] overflow-auto rounded-xl border border-[#283344] bg-[#0b0f16] p-4 text-xs leading-[1.8] wrap-anywhere whitespace-pre-wrap text-[#b8c7dc]"></pre>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

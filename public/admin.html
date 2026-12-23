@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b0e12">
+  <title>Admin · mailandrea</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/paywall.js" defer></script>
+  <script src="/telegram.js" defer></script>
+  <script src="/paygate-admin.js" defer></script>
+  <script src="/action-editor.js" defer></script>
+  <script src="/flow-player.js" defer></script>
+  <script src="/admin-runs.js" defer></script>
+  <script src="/admin.js" defer></script>
+</head>
+<body>
+  <header class="border-b border-line">
+    <div class="mx-auto flex max-w-[1040px] items-center gap-3 px-5 py-[22px] sm:px-8">
+      <a href="/" class="text-[19px] font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-accent">mailandrea</a>
+      <a href="/" class="ml-auto rounded-lg border border-line px-3 py-2 text-xs text-muted hover:bg-raised hover:text-ink">← Back to Activity</a>
+    </div>
+  </header>
+  <main class="mx-auto max-w-[1040px] px-4 py-8 sm:px-8 sm:py-12">
+    <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
+      <div><p class="mb-3 text-[10px] font-semibold tracking-[1.8px] text-accent">ADMINISTRATION</p><h1 class="text-[28px] font-semibold tracking-tight">Workspace settings</h1><p class="mt-2 text-sm text-muted">Manage flows and Browserless API keys.</p></div>
+      <button id="lock-admin" class="rounded-xl border border-line bg-raised px-4 py-2.5 text-xs hover:border-accent" hidden>Lock admin</button>
+    </div>
+    <p id="admin-error" role="alert" class="mb-5 rounded-xl border border-[#663c48] bg-[#322029] px-4 py-3 text-sm wrap-anywhere text-[#ffafb6] empty:hidden"></p>
+    <p id="admin-message" role="status" class="mb-5 rounded-xl border border-[#315845] bg-[#183329] px-4 py-3 text-sm text-[#a1e0bc] empty:hidden"></p>
+    <p id="admin-loading" class="py-8 text-muted" role="status">Loading settings…</p>
+    <form id="admin-login" class="mx-auto max-w-lg rounded-[18px] border border-line bg-surface p-6 sm:p-8" hidden>
+      <h2 class="text-lg font-semibold">Unlock administration</h2>
+      <p class="mt-2 text-sm leading-relaxed text-muted">Use the ADMIN_TOKEN configured on your server. Your access key is kept only in memory for this page.</p>
+      <label for="admin-access-key" class="mt-6 mb-2 block text-xs text-muted">Admin access key</label>
+      <input id="admin-access-key" type="password" required minlength="32" maxlength="512" autocomplete="off" class="w-full rounded-xl border border-[#3a475a] bg-canvas px-3.5 py-3 text-base">
+      <button type="submit" class="mt-5 w-full rounded-xl bg-[#e5edf9] px-4 py-3 font-semibold text-[#1a2534] hover:bg-white">Unlock admin</button>
+    </form>
+    <div id="admin-content" class="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]" hidden>
+      <section class="min-w-0 rounded-[18px] border border-line bg-surface p-6 md:col-span-2">
+        <div class="flex items-center justify-between gap-3"><h2 class="text-xl font-semibold">Recent runs</h2><button id="refresh-admin-runs" type="button" class="rounded-lg border border-line px-3 py-2 text-xs">Refresh runs</button></div>
+        <p id="admin-runs-status" class="mt-3 text-xs text-muted" role="status"></p>
+        <label for="admin-run-select" class="sr-only">Select a recent run</label>
+        <select id="admin-run-select" class="mt-4 w-full min-w-0 rounded-lg border border-line bg-canvas p-3 text-sm" hidden></select>
+        <div id="admin-run-detail" class="mt-5"></div>
+      </section>
+      <section class="rounded-[18px] border border-line bg-surface p-6 md:col-span-2">
+        <h2 class="text-xl font-semibold">Solana paygate</h2>
+        <p class="mt-2 text-sm text-muted">Unlock access with a limited-use code or a SOL deposit priced in USD.</p>
+        <form id="paygate-form" class="mt-5 space-y-4">
+          <label class="flex items-center gap-3 text-sm"><input id="paygate-enabled" type="checkbox">Require payment</label>
+          <label class="block text-xs text-muted">Receiving Solana wallet<input id="paygate-wallet" required maxlength="44" class="mt-2 w-full rounded-lg border border-line bg-canvas p-3 text-sm text-ink" placeholder="Solana wallet address (not a token account)"></label>
+          <label class="block text-xs text-muted">Price in USD<input id="paygate-price" type="text" inputmode="decimal" required pattern="(0|[1-9][0-9]{0,6})(\.[0-9]{1,6})?" class="mt-2 w-full rounded-lg border border-line bg-canvas p-3 text-sm text-ink" placeholder="5"></label>
+          <button id="paygate-save" type="submit" class="rounded-lg border border-line px-4 py-2 text-sm text-accent">Save payment settings</button>
+          <p id="paygate-status" class="text-xs text-muted" role="status"></p>
+        </form>
+      </section>
+      <section class="rounded-[18px] border border-line bg-surface p-6 md:col-span-2">
+        <div class="flex items-center justify-between gap-3"><h2 class="text-xl font-semibold">Current browsers</h2><button id="refresh-browsers" type="button" class="rounded-lg border border-line px-3 py-2 text-xs">Refresh</button></div>
+        <p class="mt-2 text-xs text-muted">Workspace live previews and active flow runs. Closing a run cancels it.</p>
+        <p id="browser-status" class="mt-3 text-xs text-muted" role="status"></p>
+        <div id="browser-list" class="mt-4 grid gap-3 sm:grid-cols-2"></div>
+      </section>
+      <section class="rounded-[18px] border border-line bg-surface p-6 md:col-span-2">
+        <h2 class="text-xl font-semibold tracking-tight">Flows</h2>
+        <p class="mt-2 text-sm text-muted">Expand Edit browser actions to build the steps your flow executes.</p>
+        <div id="admin-flows" class="mt-5 grid items-start gap-3 sm:grid-cols-2"></div>
+      </section>
+      <section class="rounded-[18px] border border-[#33537c] bg-[#172537] p-6 md:col-span-2" aria-labelledby="combined-title">
+        <div class="flex flex-wrap items-center justify-between gap-3"><h2 id="combined-title" class="text-lg font-semibold">Combined usage</h2><button id="refresh-combined" type="button" class="rounded-lg border border-[#33537c] px-3 py-2 text-xs text-accent hover:bg-raised">Refresh total</button></div>
+        <div class="mt-6 grid grid-cols-1 gap-5 min-[400px]:grid-cols-3" aria-live="polite">
+          <div><p class="text-xs text-muted">Units left</p><p id="combined-remaining" class="mt-1 text-3xl font-semibold tracking-tight text-accent">—</p></div>
+          <div><p class="text-xs text-muted">Units used</p><p id="combined-used" class="mt-1 text-2xl font-semibold tracking-tight">—</p></div>
+          <div><p class="text-xs text-muted">Included units</p><p id="combined-allowance" class="mt-1 text-2xl font-semibold tracking-tight">—</p></div>
+        </div>
+        <p id="combined-status" class="mt-5 text-xs leading-relaxed text-muted" role="status">Loading balances…</p>
+        <p class="mt-2 text-[11px] text-muted">Saved keys and the environment key are included. Each Browserless account is counted once. Accounts may have different billing periods.</p>
+      </section>
+      <section class="rounded-[18px] border border-line bg-surface p-6">
+        <p class="mb-3 text-[10px] font-semibold tracking-[1.8px] text-accent">NEW CONNECTION</p>
+        <h2 class="text-xl font-semibold tracking-tight">Add an API key</h2>
+        <p class="mt-2 text-[13px] leading-relaxed text-muted">Keys are named automatically: Browserless 1, Browserless 2, and so on. The first saved key becomes active.</p>
+        <form id="key-form" class="mt-6">
+          <label for="key-token" class="mb-2 block text-xs text-muted">Browserless API key</label>
+          <input id="key-token" name="token" type="password" required minlength="8" maxlength="512" placeholder="Paste your Browserless token" autocomplete="off" spellcheck="false" class="w-full rounded-xl border border-[#3a475a] bg-canvas px-3.5 py-3 text-base placeholder:text-sm placeholder:text-muted">
+          <p class="mt-3 text-xs leading-relaxed text-muted">Stored encrypted on the server. Only the last four characters are displayed after saving.</p>
+          <button id="save-key" type="submit" class="mt-6 w-full rounded-xl border border-[#c5d5eb] bg-[#e5edf9] px-4 py-3 font-semibold text-[#1a2534] hover:bg-white">Save API key</button>
+        </form>
+      </section>
+      <section class="min-w-0 rounded-[18px] border border-line bg-surface p-6">
+        <div class="mb-5 flex items-center justify-between gap-3"><h2 class="text-xl font-semibold tracking-tight">Saved keys</h2><span id="key-count" class="rounded-lg border border-line px-2.5 py-1 text-xs text-muted">0 keys</span></div>
+        <p class="mb-4 text-xs leading-relaxed text-muted">Balances are shared across keys on the same Browserless account. Usage is cached for up to 60 seconds.</p>
+        <div id="key-list" class="space-y-3"></div>
+        <div class="mt-6 border-t border-line pt-5">
+          <h3 class="text-sm font-semibold">Environment fallback</h3>
+          <p id="environment-status" class="mt-2 text-xs leading-relaxed text-muted"></p>
+          <div id="environment-usage" class="mt-3" hidden></div>
+          <button id="use-environment" class="mt-4 rounded-lg border border-line px-3 py-2 text-xs text-accent hover:bg-raised" hidden>Use environment key</button>
+        </div>
+        <p class="mt-5 text-xs leading-relaxed text-muted">Changes apply to new runs. Flows already running keep their current key.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

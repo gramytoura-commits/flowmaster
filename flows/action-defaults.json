@@ -1,0 +1,33 @@
+{
+  "inbox": [
+    { "type": "goto", "url": "https://login.inbox.eu/signup" },
+    { "type": "captcha" },
+    { "type": "fill", "selector": "#signup_user", "value": "{{INBOX_USERNAME}}" },
+    { "type": "click", "selector": "#check-uname" },
+    { "type": "waitFor", "selector": "#signup_password:visible, a:text-is(\"Next\"):visible, button:text-is(\"Next\"):visible" },
+    { "type": "failIfVisible", "selector": "input[type=\"radio\"][id^=\"alternative\"]:visible" },
+    { "type": "clickIfVisible", "selector": "a:text-is(\"Next\"):visible, button:text-is(\"Next\"):visible", "unless": "#signup_password:visible" },
+    { "type": "waitFor", "selector": "#signup_password" },
+    { "type": "fill", "selector": "#signup_password", "value": "{{ACCOUNT_PASSWORD}}" },
+    { "type": "check", "selector": "#signup_privacy" },
+    { "type": "check", "selector": "#signup_tos" },
+    { "type": "click", "selector": "#signup_submit" },
+    { "type": "confirmAccount", "selector": ".error, [role=\"alert\"]", "text": "Registration completed successfully! Your mailbox is ready to use.", "password": "{{ACCOUNT_PASSWORD}}" }
+  ],
+  "kraken": [
+    { "type": "goto", "url": "https://www.kraken.com/cs-cz/sign-up" },
+    { "type": "waitFor", "selector": "input#email:visible" },
+    { "type": "clickIfVisible", "selector": "#onetrust-accept-btn-handler", "unless": "" },
+    { "type": "fill", "selector": "input#email:visible", "value": "{{KRAKEN_EMAIL}}" },
+    { "type": "click", "selector": "button[data-testid=\"signup-next-button\"]:visible" },
+    { "type": "waitFor", "selector": "input[type=\"password\"]:visible" }
+  ],
+  "outlook": [
+    { "type": "goto", "url": "https://signup.live.com/signup?lic=1&uaid=&domain=outlook.com" },
+    { "type": "waitFor", "selector": "input#floatingLabelInput5:visible, input[name=\"MemberName\"]:visible, input#MemberName:visible, input[type=\"email\"]:visible" },
+    { "type": "clickIfVisible", "selector": "#onetrust-accept-btn-handler", "unless": "" },
+    { "type": "fill", "selector": "input#floatingLabelInput5:visible, input[name=\"MemberName\"]:visible, input#MemberName:visible, input[type=\"email\"]:visible", "value": "{{OUTLOOK_USERNAME}}" },
+    { "type": "click", "selector": "button[data-testid=\"primaryButton\"]:visible, input#iSignupAction:visible, button[type=\"submit\"]:visible" },
+    { "type": "waitFor", "selector": "input[type=\"password\"]:visible" }
+  ]
+}

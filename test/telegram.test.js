@@ -1,0 +1,111 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { createHmac } = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createTelegramAuth } = require('../telegram-auth');
+const { createApp } = require('../server');
+const token = '123456:telegram-test-token';
+function launch(id, date = Math.floor(Date.now() / 1000)) {
+  const data = new URLSearchParams({ auth_date: String(date), query_id: 'fixture', user: JSON.stringify({ id, first_name: 'Test' }) });
+  const key = createHmac('sha256', 'WebAppData').update(token).digest();
+  const check = [...data.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join('\n');
+  data.set('hash', createHmac('sha256', key).update(check).digest('hex'));
+  return data.toString();
+}
+test('Telegram verifies signed launch data, freshness, session signatures and administrator IDs', () => {
+  const auth = createTelegramAuth(token, '101');
+  assert.deepEqual(auth.verify(launch(101)), { id: '101' });
+  assert.throws(() => auth.verify(launch(101, 1)));
+  assert.throws(() => auth.verify(launch(101, Math.floor(Date.now() / 1000) + 600)));
+  assert.throws(() => auth.verify(launch(101).replace('101', '202')));
+  assert.throws(() => auth.verify(`${launch(101)}&user={}`));
+  const session = auth.issue({ id: '101' });
+  assert.equal(auth.read(`mailandrea_session=${session}`).id, '101');
+  assert.equal(auth.read(`mailandrea_session=${session}bad`), null);
+  assert.equal(auth.isAdmin({ id: '101' }), true);
+  assert.equal(auth.isAdmin({ id: '202' }), false);
+});
+
+test('Telegram workspace isolates accounts, mail, logs, credentials, variables and cancellations', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mailandrea-telegram-'));
+  fs.mkdirSync(path.join(root, 'flows'));
+  fs.writeFileSync(path.join(root, 'flows', 'registry.json'), JSON.stringify([{ id: 'fixture', name: 'Fixture', script: 'fixture.js', fields: [] }]));
+  fs.writeFileSync(path.join(root, 'flows', 'fixture.js'), "console.log('complete')");
+  for (const [id, owner] of [['alice', '101'], ['bob', '202'], ['legacy', undefined]]) {
+    const dir = path.join(root, 'data', 'runs', id); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify({ id, telegramOwner: owner, flowId: 'inbox', status: 'succeeded', startedAt: new Date().toISOString(), variables: { INBOX_USERNAME: id }, logs: `${id}-private-log` }));
+    fs.writeFileSync(path.join(dir, 'inbox-credentials.json'), JSON.stringify({ status: 'registered', email: `${id}@inbox.eu`, password: `${id}-secret` }));
+    fs.writeFileSync(path.join(dir, 'account-variables.json'), JSON.stringify({ ACCOUNT_ID: `${id}-private` }));
+  }
+  const app = createApp({ root, telegramToken: token, telegramAdminIds: '101', notificationFetch: async () => ({ ok: true, json: async () => ({ ok: true }) }), solRateFetch: async () => ({ ok: true, json: async () => ({ solana: { usd: 200, last_updated_at: Math.floor(Date.now() / 1000) } }) }) });
+  await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { app.stop(); fs.rmSync(root, { recursive: true, force: true }); });
+  const base = `http://127.0.0.1:${app.server.address().port}`;
+  const login = async id => {
+    const response = await fetch(`${base}/auth/telegram`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: launch(id) }) });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('set-cookie'), /HttpOnly/);
+    return response.headers.get('set-cookie').split(';')[0];
+  };
+  assert.equal((await fetch(`${base}/api/runs`)).status, 401);
+  const alice = await login(101), bob = await login(202);
+  const get = (route, cookie = alice, method = 'GET') => fetch(`${base}${route}`, { method, headers: { Cookie: cookie } });
+  assert.deepEqual((await get('/api/runs').then(r => r.json())).map(r => r.id), ['alice']);
+  assert.deepEqual((await get('/api/mail/accounts').then(r => r.json())).map(r => r.id), ['alice']);
+  assert.equal((await get('/api/runs/alice/credentials').then(r => r.json())).password, 'alice-secret');
+  for (const route of ['/api/runs/alice', '/api/runs/alice/credentials', '/api/runs/alice/account-variables', '/api/mail/accounts/alice/messages']) assert.equal((await get(route, bob)).status, 404);
+  assert.equal((await get('/api/runs/alice/cancel', bob, 'POST')).status, 404);
+  assert.equal((await get('/api/runs/legacy')).status, 404);
+  assert.equal((await get('/api/admin/flows', bob)).status, 403);
+  assert.equal((await get('/api/admin/flows')).status, 200);
+  assert.equal((await get('/api/admin/runs', bob)).status, 403);
+  assert.equal((await get('/api/admin/runs/alice', bob)).status, 403);
+  const recent = await get('/api/admin/runs');
+  assert.equal(recent.headers.get('cache-control'), 'no-store');
+  const summaries = await recent.json();
+  assert.equal(summaries.length, 3);
+  assert.ok(!JSON.stringify(summaries).includes('private'));
+  const detail = await get('/api/admin/runs/bob').then(r => r.json());
+  assert.equal(detail.owner, '202');
+  assert.equal(detail.extracted.ACCOUNT_ID, 'bob-private');
+  assert.equal(detail.variables.INBOX_USERNAME, 'bob');
+  assert.equal(detail.logs, 'bob-private-log');
+  assert.equal((await get('/api/admin/runs/nonexistent')).status, 404);
+  const created = await fetch(`${base}/api/runs`, { method: 'POST', headers: { Cookie: bob, 'Content-Type': 'application/json' }, body: JSON.stringify({ flowId: 'fixture', variables: {}, telegramOwner: '101' }) });
+  assert.equal(created.status, 202);
+  const run = await created.json(); assert.equal(run.telegramOwner, '202');
+  assert.equal((await get(`/api/runs/${run.id}`)).status, 404);
+  // Wait for the real fixture child to exit before its temporary directory is removed.
+  await new Promise(resolve => {
+    const timer = setInterval(async () => { const current = await get(`/api/runs/${run.id}`, bob).then(r => r.json()); if (current.status !== 'running') { clearInterval(timer); resolve(); } }, 20);
+  });
+  const configure = (cookie, enabled) => fetch(`${base}/api/admin/paygate`, { method: 'PATCH', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled, wallet: '11111111111111111111111111111111', price: '5' }) });
+  assert.equal((await configure(bob, true)).status, 403);
+  assert.equal((await configure(alice, true)).status, 200);
+  for (const route of ['/api/runs', '/api/mail/accounts', '/api/flows', '/api/runs/bob/credentials']) assert.equal((await get(route, bob)).status, 402);
+  assert.equal((await get('/api/payments/status', bob).then(r => r.json())).access, false);
+  assert.equal((await get('/api/payments/invoice', bob, 'POST')).status, 200);
+  assert.equal((await get('/api/runs')).status, 200);
+  const post = (route, cookie, body) => fetch(`${base}${route}`, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await post('/api/admin/access-codes', bob, { limit: 2 })).status, 403);
+  assert.equal((await get('/api/admin/access-codes', bob)).status, 403);
+  const codeResponse = await post('/api/admin/access-codes', alice, { limit: 1, runLimit: 1 });
+  assert.equal(codeResponse.status, 201);
+  const code = await codeResponse.json();
+  assert.equal((await post('/api/payments/redeem', bob, { code: code.code })).status, 200);
+  assert.equal((await get('/api/runs', bob)).status, 200);
+  const codes = await get('/api/admin/access-codes').then(r => r.json());
+  assert.equal(codes[0].uses, 1); assert.ok(!JSON.stringify(codes).includes(code.code));
+  assert.equal((await get('/api/payments/status', bob).then(r => r.json())).runsRemaining, 1);
+  assert.equal((await post('/api/runs', bob, { flowId: 'nonexistent', variables: {} })).status, 400);
+  const limitedRun = await post('/api/runs', bob, { flowId: 'fixture', variables: {} }); assert.equal(limitedRun.status, 202);
+  const limited = await limitedRun.json();
+  assert.equal((await post('/api/runs', bob, { flowId: 'fixture', variables: {} })).status, 403);
+  assert.equal((await get('/api/payments/status', bob).then(r => r.json())).runsRemaining, 0);
+  assert.equal((await get('/api/runs', bob)).status, 200);
+  await new Promise(resolve => { const timer = setInterval(async () => { const current = await get(`/api/runs/${limited.id}`, bob).then(r => r.json()); if (current.status !== 'running') { clearInterval(timer); resolve(); } }, 20); });
+  assert.equal((await configure(alice, false)).status, 200);
+  assert.equal((await get('/api/runs', bob)).status, 200);
+});
